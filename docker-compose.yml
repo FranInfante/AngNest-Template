@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:15
+    container_name: starter_template_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+    ports:
+      - "5432:5432"
+    volumes:
+      - starter_template_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./nest-backend
+      dockerfile: Dockerfile
+    container_name: starter_template_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./nest-backend:/app
+      - /app/node_modules
+    command: npm run start:dev
+    working_dir: /app
+
+  frontend:
+    build:
+      context: ./angular-frontend
+      dockerfile: Dockerfile
+    container_name: starter_template_frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "4200:4200"
+    depends_on:
+      - backend
+    volumes:
+      - ./angular-frontend:/app
+      - /app/node_modules
+    command: npm run start -- --host 0.0.0.0 --port 4200 --poll 2000
+    working_dir: /app
+
+volumes:
+  starter_template_db_data:

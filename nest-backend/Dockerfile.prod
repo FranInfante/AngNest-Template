@@ -1,0 +1,23 @@
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+# Install dependencies including dev deps for build
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package*.json ./
+# Sharp works with prebuilt binaries on Alpine; libc6-compat helps compatibility
+RUN apk add --no-cache libc6-compat \
+    && npm ci --omit=dev
+
+# Copy compiled dist from builder
+COPY --from=builder /app/dist ./dist
+
+# Expose Nest port (internal only; published via compose network)
+EXPOSE 3000
+# Nest build (with sourceRoot=src) outputs main at dist/src/main.js
+CMD ["node", "dist/src/main.js"]
